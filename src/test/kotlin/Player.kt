@@ -25,7 +25,7 @@ fun main() {
     Localization.locale = Locale("uk")
 
 
-    val uri = "mongodb+srv://larr4k4:shaman03@larr4k.ezq1cl9.mongodb.net/"
+    val uri = "url"
     val databaseName = "test_db"
 
     MongoClientFactory.initialize(uri, databaseName)
