@@ -1,0 +1,5 @@
+{
+  "mongo.connected": "✅ MongoDB connected to database: %s",
+  "mongo.closed": "🔴 MongoDB connection closed",
+  "repo.created": "Created new document in collection '%s' (id=%s)"
+}
