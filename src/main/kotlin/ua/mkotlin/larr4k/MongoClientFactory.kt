@@ -3,50 +3,43 @@ package ua.mkotlin.larr4k
 
 
 
-import com.mongodb.ConnectionString
-import com.mongodb.MongoClientSettings
-import com.mongodb.ServerApi
-import com.mongodb.ServerApiVersion
+/**
+ * Фабрика для доступу до MongoClient та MongoDatabase.
+ * Ініціалізується через MKotlinBuilder.
+ */
+
 import com.mongodb.client.MongoClient
-import com.mongodb.client.MongoClients
-import org.bson.UuidRepresentation
-import org.bson.codecs.configuration.CodecRegistries
-import ua.mkotlin.larr4k.localization.Localization.t
-import org.bson.codecs.pojo.Conventions.ANNOTATION_CONVENTION
-import org.bson.codecs.pojo.PojoCodecProvider
+import com.mongodb.client.MongoDatabase
+import mu.KotlinLogging
+
+private val logger = KotlinLogging.logger {}
 
 public object MongoClientFactory {
-    public lateinit var client: MongoClient
-        private set
+    private var _client: MongoClient? = null
+    private var _database: MongoDatabase? = null
 
-    public lateinit var database: com.mongodb.client.MongoDatabase
-        private set
+    public val client: MongoClient
+        get() = _client ?: throw IllegalStateException("MongoDB client не ініціалізовано.")
 
-    public fun initialize(uri: String = "mongodb://localhost:27017", databaseName: String) {
-        val pojoCodecRegistry = CodecRegistries.fromRegistries(
-            MongoClientSettings.getDefaultCodecRegistry(),
-            CodecRegistries.fromProviders(
-                PojoCodecProvider.builder()
-                    .automatic(true)
-                    .conventions(listOf(ANNOTATION_CONVENTION))
-                    .build()
-            )
-        )
+    public val database: MongoDatabase
+        get() = _database ?: throw IllegalStateException("MongoDB database не ініціалізовано.")
 
-        val settings = MongoClientSettings.builder()
-            .applyConnectionString(ConnectionString(uri))
-            .serverApi(ServerApi.builder().version(ServerApiVersion.V1).build())
-            .codecRegistry(pojoCodecRegistry)
-            .uuidRepresentation(UuidRepresentation.STANDARD)
-            .build()
-
-        client = MongoClients.create(settings)
-        database = client.getDatabase(databaseName)
-        println(t("mongo.connected", databaseName))
+    internal fun setClientAndDatabase(client: MongoClient, database: MongoDatabase) {
+        if (_client != null) {
+            logger.warn { "MongoDB вже ініціалізовано — попереднє підключення буде закрито" }
+            close()
+        }
+        _client = client
+        _database = database
+        logger.info { "MongoDB успішно ініціалізовано: база '${database.name}'" }
     }
 
     public fun close() {
-        client.close()
-        println(t("mongo.closed"))
+        _client?.use { client ->
+            client.close()
+            logger.info { "Підключення до MongoDB закрито" }
+        }
+        _client = null
+        _database = null
     }
 }

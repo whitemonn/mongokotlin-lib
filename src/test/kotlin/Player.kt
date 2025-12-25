@@ -1,14 +1,17 @@
 
 import ua.mkotlin.larr4k.BaseEntity
+import ua.mkotlin.larr4k.MKotlinBuilder
 import ua.mkotlin.larr4k.MongoClientFactory
 import ua.mkotlin.larr4k.MongoRepository
 import ua.mkotlin.larr4k.events.MongoEvents
-import ua.mkotlin.larr4k.localization.Localization
+import ua.mkotlin.larr4k.i18n.Localization
 import ua.mkotlin.larr4k.validator.ValidationException
 import ua.mkotlin.larr4k.validator.Validator
 
 import java.util.Locale
 import java.util.UUID
+
+
 
 
 
@@ -21,30 +24,40 @@ data class Player(
 
 
 fun main() {
-
+    // Українська локалізація
     Localization.locale = Locale("uk")
+    System.setProperty("jdk.tls.client.protocols", "TLSv1.2")
 
-
-    val uri = "mongodb+srv://larr4k4:shaman03@larr4k.ezq1cl9.mongodb.net/"
+    val uri = "mongodb+srv://larr4k4:shaman03@larr4k.ezq1cl9.mongodb.net/?retryWrites=true&w=majority"
     val databaseName = "test_db"
 
-    MongoClientFactory.initialize(uri, databaseName)
-    println("🚀 Підключено до MongoDB Atlas! База: $databaseName")
+    MKotlinBuilder()
+        .uri("mongodb+srv://larr4k4:shaman03K@larr4k.ezq1cl9.mongodb.net/?retryWrites=true&w=majority")
+        .database("test_db")
+        .connectTimeout(30_000)           // 30 секунд на підключення
+        .serverSelectionTimeout(30_000)  // 30 секунд на вибір сервера
+        .sslEnabled(true)
+        .retryWrites(true)
+        .enableAutoIndex(true)
+        .build()
+        .connect()
 
+    println("🚀 Успішно підключено до MongoDB Atlas! База: $databaseName")
 
+    // Репозиторій для гравців (назва колекції, потім клас)
     val playerRepo = MongoRepository("players", Player::class.java)
 
-
+    // === Валідація ===
     Validator.add { entity ->
         if (entity is Player) {
-            if (entity.username.isBlank()) throw ValidationException("Ім'я не може бути порожнім!")
+            if (entity.username.isBlank()) throw ValidationException("Ім'я гравця не може бути порожнім!")
             if (entity.balance < 0) throw ValidationException("Баланс не може бути негативним!")
         }
     }
 
-
+    // === Події ===
     MongoEvents.onBeforeCreate {
-        println("🆕 Створюємо гравця: ${(it as Player).username}")
+        println("🆕 Створюємо нового гравця: ${(it as Player).username}")
     }
 
     MongoEvents.onAfterLoad {
@@ -55,10 +68,11 @@ fun main() {
         println("💾 Зберігаємо ${(it as Player).username} | баланс: ${(it as Player).balance}")
     }
 
-
+    // Фіксований ID для тестування (завжди той самий гравець при повторних запусках)
     val testId = UUID.fromString("11111111-1111-1111-1111-111111111111")
 
     println("\n=== Починаємо тест ===")
+
     val player = playerRepo.findByIdOrCreate(testId) {
         Player(
             id = testId,
@@ -68,7 +82,9 @@ fun main() {
         )
     }
 
-    println("Гравець: ${player.username} | Баланс: ${player.balance} | Рівень: ${player.level}")
+    println("Гравець: ${player.username}")
+    println("Баланс: ${player.balance}")
+    println("Рівень: ${player.level}")
 
 
     player.balance += 337.0
@@ -79,16 +95,24 @@ fun main() {
     println("Збережено в базу")
 
 
-    val checkPlayer = playerRepo.findByIdOrCreate(testId) { Player(username = "Не виконається") }
-    println("\nЗ бази: Баланс = ${checkPlayer.balance} | Рівень = ${checkPlayer.level}")
+    val checkPlayer = playerRepo.findByIdOrCreate(testId) {
+        Player(username = "Це не виконається")
+    }
+
+    println("\nЗ бази/кешу:")
+    println("Баланс: ${checkPlayer.balance}")
+    println("Рівень: ${checkPlayer.level}")
 
 
     player.balance = 999999.0
-    println("\n🧪 Кеш тест: змінили в пам'яті на 999999")
-    println("В об'єкті player: ${player.balance}")
+    println("\n🧪 Тест кешу:")
+    println("В оригінальному об'єкті (пам'ять): ${player.balance}")
     println("В checkPlayer (з кешу/бази): ${checkPlayer.balance}")
 
+
     MongoClientFactory.close()
-    println("\n✅ Тест пройшов успішно! Дані в test_db → players")
-    println("Йди в MongoDB Atlas і дивись — все там є 🇺🇦🔥")
+
+    println("\n✅ Тест завершено успішно!")
+    println("Перевір колекцію 'players' у базі 'test_db' на https://cloud.mongodb.com")
+    println("Там буде твій гравець Larr4k4 з актуальним балансом і рівнем 🇺🇦🔥")
 }

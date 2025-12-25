@@ -1,4 +1,4 @@
-package ua.mkotlin.larr4k.localization
+package ua.mkotlin.larr4k.i18n
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
